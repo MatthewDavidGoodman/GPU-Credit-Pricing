@@ -1,25 +1,41 @@
 # Pricing GPU-Backed Credit and Credit Derivatives
 
-Research code companion, December 2026. **Working research repository; not an investment model or an executable market quotation.**
+Research code companion to the December 2026 UCLA Anderson Credit Markets paper by Matthew Goodman, Nikolay Poklonskii, Nicholas Schechter and Congran (Frank) Wang. This repository contains the full code-only replication pipeline, including the referee-response analyses, and five cleared-output Jupyter notebooks.
 
-The main research question is how stochastic collateral recovery and its dependence on default change the prices of amortizing GPU-backed credit and loan-specific credit protection, holding marginal risk-neutral survival fixed.
+## Setup (authorized project archive required)
 
-This initial public repository contains a standalone structural benchmark and controlled-recovery simulation with synthetic demonstration inputs. The full replication package (historical CDS/OIS and bond calibration, operating cash-flow model, executed notebooks and validation) is maintained separately by the project authors and requires authorized data. Additional modules are pending transfer from the local research archive.
-
-## Run
+1. Clone this repository and enter its root.
+2. Create a Python virtual environment and install the requirements.
+3. Obtain the authors' authorized `Credit_Project.zip` replication archive separately, subject to applicable data licenses.
+4. Restore the inputs locally. The script copies only paths listed in `INPUT_SCHEMAS.csv`; it does not download, upload or commit any data.
 
 ```sh
+python -m venv .venv
+# macOS/Linux:
+source .venv/bin/activate
+# Windows PowerShell: .venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-python models/structural.py
-python models/controlled_recovery.py
+python restore_inputs.py /path/to/Credit_Project.zip
+python run_all.py
 ```
 
-The structural benchmark uses the flat-barrier Black–Cox reflection formula and terminal Brownian-bridge quadrature. The controlled-recovery code uses a Cox intensity scaled to a specified marginal survival curve, common-factor collateral risk, explicit collateral risk-price scenarios and monthly amortization. Replace demonstration inputs with authorized, documented inputs before comparing with paper results.
+To review the steps without executing them, use `python run_all.py --dry-run`. Execute the notebooks in their own folders or as specified in the accompanying READMEs. The notebook outputs are intentionally stripped. The earlier benchmark files `models/structural.py` and `models/controlled_recovery.py` are standalone synthetic examples, not substitutes for the actual paper's empirical pipeline.
 
-## Data and limitations
+## Repository contents
 
-No Bloomberg data, proprietary course materials, source screenshots, notebook outputs or private research files are redistributed here. Publicly documented contractual inputs and vendor forecasts must be sourced and checked independently. Private project hazard, collateral risk premium and contractual recovery are not uniquely identified by corporate CDS data. The code is a research prototype, not a certified ISDA implementation. No open-source license has been asserted pending the authors' agreement.
+- `models/`: structural and reduced-form pricing, GPU instrument models and comparison notebooks.
+- `market_calibration/`: corporate credit calibration on December 8.
+- `historical_analysis/`: daily OIS/CDS curves, deduplicated bond repricing, callable approximation and holdout validation.
+- `refined_analysis/`: dated conventions, generation-specific operating cash flows and the P-to-Q bridge.
+- `referee_*.py`: validation, coupon gaps, risk-premium scenarios, structural bond benchmarks, basis and dependence diagnostics.
+- `data/`: input loader and provenance notes; no licensed data exports.
+- `INPUT_SCHEMAS.csv`: expected filenames and columns.
+- `docs/REPLICATION_NOTES.md`: original detailed reproduction notes.
+
+## Data availability and limitations
+
+Bloomberg exports, raw screenshots, private inputs, course materials and market-data-derived outputs are not redistributed in this public repository. Authorized readers must obtain the input archive separately; access to a university terminal does not necessarily permit republication. Do not force-add the ignored data files. The numerical results are conditional research scenarios, not executable quotes, and the models are not a certified ISDA engine or calibrated callable-bond OAS system. No open-source license is asserted pending agreement among the authors.
 
 ## Citation
 
-*Pricing GPU-Backed Credit and Credit Derivatives* (2026), research code companion. Repository: https://github.com/MatthewDavidGoodman/GPU-Credit-Pricing. Cite a verified commit hash when submitting the paper.
+Goodman, M., Poklonskii, N., Schechter, N., and Wang, C. (2026). *Pricing GPU-Backed Credit and Credit Derivatives*. Research code companion: https://github.com/MatthewDavidGoodman/GPU-Credit-Pricing. Cite the commit corresponding to the submitted paper.

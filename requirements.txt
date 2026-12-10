@@ -1,5 +1,8 @@
 numpy
-scipy
 pandas
+scipy
 matplotlib
+nbformat
+nbclient
+ipykernel
 jupyter

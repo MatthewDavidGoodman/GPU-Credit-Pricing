@@ -17,3 +17,13 @@ __pycache__/
 **/results/
 **/source_images/
 **/raw/
+
+# Keep authorized inputs and derived market-data outputs local
+referee_results/
+*.xlsm
+*.parquet
+*.feather
+*.pickle
+*.pkl
+**/data/*.json
+**/clean/
