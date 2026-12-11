@@ -35,6 +35,7 @@ STEPS = [
     ["referee_round5.py"],
     ["referee_round5_figures.py"],
     ["referee_round5_tests.py"],
+    ["referee_round6.py"],
 ]
 
 def main():

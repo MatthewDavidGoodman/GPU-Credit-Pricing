@@ -33,6 +33,7 @@ To review the steps without executing them, use `python run_all.py --dry-run`. E
 - `Round3_Referee_Analysis.ipynb`: earlier referee analysis; run from the project root after the preceding stages.
 - `referee_round4*.py`, `Round4_Coupon_Consistency.ipynb`: coupon-consistent operating model, matched-survival/recovery checks and sensitivity tests.
 - `referee_round5*.py`, `Round5_Joint_Uncertainty.ipynb`: reserve resizing at trial coupons, joint parameter scenarios, figures and regression tests. Joint scenario ranges are illustrative parameter sensitivity, not statistical confidence intervals.
+- `referee_round6.py`: separates common-factor loadings from rent–collateral innovation correlation, checks both reserve conventions, and diagnoses the joint ensemble median. Reproduces the prior reference cases at perfect innovation correlation.
 - `data/`: input loader and provenance notes; no licensed data exports.
 - `INPUT_SCHEMAS.csv`: expected filenames and columns.
 - `docs/REPLICATION_NOTES.md`: original detailed reproduction notes.
