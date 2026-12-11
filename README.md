@@ -1,6 +1,6 @@
 # Recovery and Default Dependence in GPU-Backed Credit
 
-Research code companion to the December 2026 UCLA Anderson Credit Markets paper by Matthew Goodman, Nikolay Poklonskii, Nicholas Schechter and Congran (Frank) Wang. This repository contains the full code-only replication pipeline, including the referee-response analyses, and six cleared-output Jupyter notebooks.
+Research code companion to the December 2026 UCLA Anderson Credit Markets paper by Matthew Goodman, Nikolay Poklonskii, Nicholas Schechter and Congran (Frank) Wang. This repository contains the full code-only replication pipeline, including the referee-response analyses, and eight cleared-output Jupyter notebooks.
 
 ## Setup (authorized project archive required)
 
@@ -30,7 +30,9 @@ To review the steps without executing them, use `python run_all.py --dry-run`. E
 - `referee_*.py`: validation, coupon gaps, risk-premium scenarios, structural bond benchmarks, basis and dependence diagnostics.
 - `referee_followup.py` and `followup_extra.py`: fixed-survival sensitivity, coupon inversion, structural fits and guarantee dependence.
 - `referee_round3.py`, `referee_round3_figures.py`, `referee_round3_tests.py`: matched-date empirical proxy diagnostics, jump/regime obsolescence, interpolation sensitivity, integrated hazard dispersion, common-recovery structural spreads, coupon decomposition, figures and regression checks.
-- `Round3_Referee_Analysis.ipynb`: latest analysis notebook; run from the project root after the preceding stages.
+- `Round3_Referee_Analysis.ipynb`: earlier referee analysis; run from the project root after the preceding stages.
+- `referee_round4*.py`, `Round4_Coupon_Consistency.ipynb`: coupon-consistent operating model, matched-survival/recovery checks and sensitivity tests.
+- `referee_round5*.py`, `Round5_Joint_Uncertainty.ipynb`: reserve resizing at trial coupons, joint parameter scenarios, figures and regression tests. Joint scenario ranges are illustrative parameter sensitivity, not statistical confidence intervals.
 - `data/`: input loader and provenance notes; no licensed data exports.
 - `INPUT_SCHEMAS.csv`: expected filenames and columns.
 - `docs/REPLICATION_NOTES.md`: original detailed reproduction notes.

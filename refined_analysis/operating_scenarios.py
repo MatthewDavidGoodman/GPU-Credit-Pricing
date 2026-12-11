@@ -5,6 +5,7 @@ from pathlib import Path
 import numpy as np,pandas as pd,json
 from scipy.optimize import brentq
 from scipy.special import expit,logit
+from scipy.interpolate import PchipInterpolator
 from refine import ROOT,P,OUT,discount,surv,yr
 N=40000; M=36; DT=1/12; seed=431; rho=.65; sigc=.3743
 rng=np.random.default_rng(seed); W=np.cumsum(rng.standard_normal((N,M))*np.sqrt(DT),axis=1); U=np.cumsum(rng.standard_normal((N,M))*np.sqrt(DT),axis=1); Z=np.cumsum(rng.standard_normal((N,M))*np.sqrt(DT),axis=1)
@@ -18,8 +19,8 @@ ps=np.asarray(ps).T
 # Commercial assumptions, not fitted; GPU power rating used as scenario ceiling.
 kw={'H200':.7,'B200':1.0,'B300':1.1}; decline=.20; uvol=.35; receipt=.9; eprice=.09; pue=1.25; fixed=200.; aux=.15; idle=.25
 
-def calc(chip,theta=0.,util=.8,rate_decay=decline,haircut=.2,lag=0,elig='stress_excluded',schedule='two_points',n=N,independent=False,rental_sigma=None,contract_share=0.,offtake_hazard=0.,contract_months=36):
- f=loans.loc[chip];p=float(f.principal_usd);v=float(f.original_collateral_usd);count=int(f.gpu_count);cp=float(f.stated_rate);rent=float(quotes.loc[chip,'latest_quote']);sig=float(quotes.loc[chip,'annualized_quote_vol']) if rental_sigma is None else rental_sigma;B=p*(1-np.arange(M)/M);DS=p/M+cp*B*DT
+def calc(chip,theta=0.,util=.8,rate_decay=decline,haircut=.2,lag=0,elig='stress_excluded',schedule='two_points',n=N,independent=False,rental_sigma=None,contract_share=0.,offtake_hazard=0.,contract_months=36,coupon=None, reserve_coupon=None, collateral_shape="log_linear", collateral_sigma=None):
+ f=loans.loc[chip];p=float(f.principal_usd);v=float(f.original_collateral_usd);count=int(f.gpu_count);cp=float(f.stated_rate) if coupon is None else float(coupon);rent=float(quotes.loc[chip,'latest_quote']);sig=float(quotes.loc[chip,'annualized_quote_vol']) if rental_sigma is None else rental_sigma;B=p*(1-np.arange(M)/M);DS=p/M+cp*B*DT
  # dW^P=dW^Q-theta*dt. theta=0 is physical; theta>0 is conditional Q.
  w=W[:n]-theta*t;u=U[:n];z=Z[:n];factor=rho*w+np.sqrt(1-rho*rho)*u
  prices=rent*receipt*np.exp(np.log(1-rate_decay)*t-.5*sig**2*t+sig*factor)
@@ -30,11 +31,13 @@ def calc(chip,theta=0.,util=.8,rate_decay=decline,haircut=.2,lag=0,elig='stress_
  share=contract_share*active
  delivered=share*util+(1-share)*utilization
  energy=count*730*pue*eprice*(aux+kw[chip]*(idle+(1-idle)*delivered));cf=count*730*(share*util*rent*receipt+(1-share)*utilization*prices)-energy-count*fixed
- reserve=np.full(n,DS[:3].sum()); alive=np.ones(n,bool); default=np.full(n,-1);dscr0=(count*730*util*rent*receipt-count*730*pue*eprice*(aux+kw[chip]*(idle+(1-idle)*util))-count*fixed)/DS[0]
+ reserve_cap=(p/M+(cp if reserve_coupon is None else reserve_coupon)*B*DT)[:3].sum(); reserve=np.full(n,reserve_cap); alive=np.ones(n,bool); default=np.full(n,-1);dscr0=(count*730*util*rent*receipt-count*730*pue*eprice*(aux+kw[chip]*(idle+(1-idle)*util))-count*fixed)/DS[0]
  # Excess CFADS replenishes reserves only up to original required level; remaining excess is distributed.
  for k in range(M):
-  bad=alive&(cf[:,k]+reserve<DS[k]);default[bad]=k;alive[bad]=False;reserve[alive]=np.clip(reserve[alive]+cf[alive,k]-DS[k],0,DS[:3].sum())
- ix=np.where(default>=0)[0];k=default[ix]; ti=t[k];recovery_t=np.minimum(ti+lag/12,3);mean=np.exp(np.interp(recovery_t,[0,1,2,3],np.log(curves[chip].to_numpy())));krec=np.minimum(k+lag,M-1);coll=v*mean*np.exp(-.5*sigc**2*recovery_t+sigc*(rho*w[ix,krec]+np.sqrt(1-rho*rho)*U[ix,krec])); sale=(1-haircut)*coll*DF(recovery_t)/DF(ti);limited=np.minimum(B[k],sale);deficiency=B[k]-limited
+  bad=alive&(cf[:,k]+reserve<DS[k]);default[bad]=k;alive[bad]=False;reserve[alive]=np.clip(reserve[alive]+cf[alive,k]-DS[k],0,reserve_cap)
+ ix=np.where(default>=0)[0];k=default[ix]; ti=t[k];recovery_t=np.minimum(ti+lag/12,3);lf=np.log(curves[chip].to_numpy()); mean=(np.exp(np.interp(recovery_t,[0,1,2,3],lf)) if collateral_shape=="log_linear" else np.exp(PchipInterpolator([0,1,2,3],lf)(recovery_t)) if collateral_shape=="smooth_knots" else np.exp(lf[-1]*recovery_t/3) if collateral_shape=="constant_decay" else None);
+ if mean is None: raise ValueError("Unknown collateral shape")
+ csig=sigc if collateral_sigma is None else collateral_sigma;krec=np.minimum(k+lag,M-1);coll=v*mean*np.exp(-.5*csig**2*recovery_t+csig*(rho*w[ix,krec]+np.sqrt(1-rho*rho)*U[ix,krec])); sale=(1-haircut)*coll*DF(recovery_t)/DF(ti);limited=np.minimum(B[k],sale);deficiency=B[k]-limited
  age=(pd.Timestamp('2026-07-15')-pd.Timestamp(f.disbursement_date)).days/365; cap0=float(f.initial_vsa_cap_usd);caps=float(f.snapshot_vsa_cap_usd)
  if schedule=='two_points': cap=np.interp(ti,[0,age,3],[cap0,caps,0])
  elif schedule=='linear':cap=cap0*(1-ti/3)
@@ -44,11 +47,11 @@ def calc(chip,theta=0.,util=.8,rate_decay=decline,haircut=.2,lag=0,elig='stress_
  # If parent defaulted, zero collectible here; no independent counterparty recovery estimate.
  parent=ps[ix,k] if not independent else surv(ti,ends,haz);g=np.where(st,.25,.90)*parent
  rec={'Limited':limited,'Guarantee':limited+g*deficiency,'Warranty':limited+warranty,'Combined':limited+warranty+g*(deficiency-warranty)}
- # Fixed contractual default paths; par-equivalent coupon is not a new loan with endogenous default response.
+ # Conditional revaluation at trial coupon; coupon-consistent pricing regenerates defaults at each trial.
  alive_by=(default[:,None]<0)|(default[:,None]>np.arange(M));payment=alive_by.mean(axis=0);ann=np.sum(DF(t)*B*DT*payment);princip=np.sum(DF(t)*p/M*payment);rf=(p-np.sum(DF(t)*p/M))/np.sum(DF(t)*B*DT);riskann=ann+np.sum(DF(ti)*B[k]*DT)/n;rows=[]
  for name,r in rec.items():
   principal_path=alive_by @ (DF(t)*p/M); ann_path=alive_by @ (DF(t)*B*DT); rec_path=np.zeros(n); rec_path[ix]=DF(ti)*r
-  loss=np.sum(DF(ti)*(B[k]-r))/n;rpv=np.sum(DF(ti)*r)/n;par=(p-princip-rpv)/ann if ann>0 else np.nan;rows.append(dict(chip=chip,theta=theta,util=util,decay=rate_decay,haircut=haircut,lag_months=lag,eligibility=elig,cap_schedule=schedule,structure=name,starting_dscr=dscr0,PD=np.mean(default>=0),PD_SE=np.sqrt(np.mean(default>=0)*(1-np.mean(default>=0))/n),EL_pct=100*loss/p,par_spread_bp=1e4*(par-rf),par_spread_SE_bp=1e4*np.std((p-principal_path-rec_path-par*ann_path)/ann,ddof=1)/np.sqrt(n),CDS_bp=1e4*loss/riskann,price_at_reference_coupon=100*(princip+rpv+cp*ann)/p,par_error=abs((princip+rpv+par*ann)/p-1),loss_given_default=float(np.sum(DF(ti)*(B[k]-r))/max(1,np.sum(DF(ti)*B[k])))))
+  loss=np.sum(DF(ti)*(B[k]-r))/n;rpv=np.sum(DF(ti)*r)/n;par=(p-princip-rpv)/ann if ann>0 else np.nan;rows.append(dict(chip=chip,theta=theta,util=util,trial_coupon=cp,decay=rate_decay,haircut=haircut,lag_months=lag,eligibility=elig,cap_schedule=schedule,structure=name,starting_dscr=dscr0,PD=np.mean(default>=0),PD_SE=np.sqrt(np.mean(default>=0)*(1-np.mean(default>=0))/n),EL_pct=100*loss/p,par_spread_bp=1e4*(par-rf),par_spread_SE_bp=1e4*np.std((p-principal_path-rec_path-par*ann_path)/ann,ddof=1)/np.sqrt(n),CDS_bp=1e4*loss/riskann,price_at_reference_coupon=100*(princip+rpv+cp*ann)/p,par_error=abs((princip+rpv+par*ann)/p-1),loss_given_default=float(np.sum(DF(ti)*(B[k]-r))/max(1,np.sum(DF(ti)*B[k])))))
  assert all(0<=r['loss_given_default']<=1 for r in rows);assert rows[3]['EL_pct']<=min(rows[1]['EL_pct'],rows[2]['EL_pct'])+1e-12
  return rows,default
 

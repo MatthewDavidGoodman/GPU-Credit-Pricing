@@ -28,6 +28,13 @@ STEPS = [
     ["referee_round3.py"],
     ["referee_round3_figures.py"],
     ["referee_round3_tests.py"],
+    ["referee_round4.py"],
+    ["referee_round4_extra.py"],
+    ["referee_round4_figures.py"],
+    ["referee_round4_tests.py"],
+    ["referee_round5.py"],
+    ["referee_round5_figures.py"],
+    ["referee_round5_tests.py"],
 ]
 
 def main():
