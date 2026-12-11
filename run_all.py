@@ -23,6 +23,11 @@ STEPS = [
     ["referee_controlled.py"],
     ["referee_dependence.py"],
     ["referee_basis.py"],
+    ["referee_followup.py"],
+    ["followup_extra.py"],
+    ["referee_round3.py"],
+    ["referee_round3_figures.py"],
+    ["referee_round3_tests.py"],
 ]
 
 def main():
